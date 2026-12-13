@@ -3,7 +3,19 @@ WITH base AS (
         CAST(ano_chegada AS INTEGER) AS ano,
         CAST(mes_chegada AS INTEGER) AS mes,
         status_reserva,
-        CAST(cliente_recorrente AS INTEGER) AS cliente_recorrente
+        CAST(cliente_recorrente AS INTEGER) AS cliente_recorrente,
+
+        CAST(
+            REPLACE(
+                NULLIF(NULLIF(TRIM(receita_por_noite), ''), 'NULL'),
+                ',',
+                '.'
+            ) AS REAL
+        ) AS diaria,
+
+        CAST(nro_noites_fds AS INTEGER)
+          + CAST(nro_noites_dds AS INTEGER) AS noites
+
     FROM dadosHotel_raw
     WHERE
            (CAST(ano_chegada AS INTEGER) = 2015
@@ -33,7 +45,14 @@ mensal AS (
                  THEN 1 ELSE 0 END) AS ausentes,
 
         SUM(CASE WHEN cliente_recorrente = 1
-                 THEN 1 ELSE 0 END) AS pedidos_recorrentes
+                 THEN 1 ELSE 0 END) AS pedidos_recorrentes,
+
+        ROUND(SUM(
+            CASE
+                WHEN status_reserva = 'Confirmada'
+                THEN diaria * noites
+            END
+        ), 2) AS receita_estimada
 
     FROM base
     GROUP BY periodo, mes
@@ -65,16 +84,36 @@ comparacao AS (
         MAX(CASE WHEN periodo = '2015-2016'
                  THEN pedidos_recorrentes END) AS recorrentes_15_16,
         MAX(CASE WHEN periodo = '2016-2017'
-                 THEN pedidos_recorrentes END) AS recorrentes_16_17
+                 THEN pedidos_recorrentes END) AS recorrentes_16_17,
+
+        MAX(CASE WHEN periodo = '2015-2016'
+                 THEN receita_estimada END) AS receita_15_16,
+        MAX(CASE WHEN periodo = '2016-2017'
+                 THEN receita_estimada END) AS receita_16_17
 
     FROM mensal
     GROUP BY mes
 )
 SELECT
     mes,
+    CASE mes
+        WHEN 1 THEN 'jan'
+        WHEN 2 THEN 'fev'
+        WHEN 3 THEN 'mar'
+        WHEN 4 THEN 'abr'
+        WHEN 5 THEN 'mai'
+        WHEN 6 THEN 'jun'
+        WHEN 7 THEN 'jul'
+        WHEN 8 THEN 'ago'
+        WHEN 9 THEN 'set'
+        WHEN 10 THEN 'out'
+        WHEN 11 THEN 'nov'
+        WHEN 12 THEN 'dez'
+    END AS nome_mes,
     total_15_16,
     total_16_17,
-
+    total_15_16,
+    total_16_17,
     ROUND(
         100.0 * (total_16_17 - total_15_16)
         / NULLIF(total_15_16, 0),
@@ -111,7 +150,15 @@ SELECT
         100.0 * (recorrentes_16_17 - recorrentes_15_16)
         / NULLIF(recorrentes_15_16, 0),
         1
-    ) AS yoy_recorrentes_pct
+    ) AS yoy_recorrentes_pct,
+
+    receita_15_16,
+    receita_16_17,
+    ROUND(
+        100.0 * (receita_16_17 - receita_15_16)
+        / NULLIF(receita_15_16, 0),
+        1
+    ) AS yoy_receita_pct
 
 FROM comparacao
-ORDER BY (mes + 5) % 12;
+ORDER BY receita_16_17 DESC;
