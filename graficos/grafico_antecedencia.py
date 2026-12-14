@@ -59,7 +59,8 @@ df["periodo"] = np.where(
 )
 
 # Faixas de antecedência.
-faixas = [
+# Os rótulos de pd.cut precisam seguir a ordem crescente dos intervalos.
+faixas_corte = [
     "00-07",
     "08-30",
     "31-90",
@@ -68,10 +69,13 @@ faixas = [
     "366+"
 ]
 
+# Ordem de exibição no gráfico: maior antecedência primeiro.
+faixas_grafico = list(reversed(faixas_corte))
+
 df["faixa_antecedencia"] = pd.cut(
     df["dias_antecedencia"],
     bins=[-1, 7, 30, 90, 180, 365, np.inf],
-    labels=faixas
+    labels=faixas_corte
 )
 
 # %%
@@ -230,16 +234,25 @@ for periodo in ["2015-2016", "2016-2017"]:
                 & (resumo["grupo_receita"] == grupo)
                 & (resumo["ano"] == ano)
                 & (resumo["mes"] == mes)
-            ].set_index("faixa_antecedencia").reindex(faixas)
+            ].set_index("faixa_antecedencia").reindex(faixas_grafico)
 
             x = np.arange(len(faixas))
 
             # Barras: parcela dos pedidos do mês em cada faixa.
+            # Barras: destaca as três faixas com maior parcela dos pedidos do mês.
+            valores = dados_mes["pct_pedidos_mes"].fillna(0)
+            top3_faixas = valores.nlargest(3).index
+
+            cores_barras = [
+                "#8f0000" if faixa in top3_faixas else "#aeb7c2"
+                for faixa in dados_mes.index
+            ]
+
             ax.bar(
                 x,
-                dados_mes["pct_pedidos_mes"].fillna(0),
-                color=cores_faixa[grupo],
-                alpha=0.8
+                valores,
+                color=cores_barras,
+                alpha=0.9
             )
 
             # Linha: taxa de conclusão dentro de cada faixa.
@@ -262,7 +275,7 @@ for periodo in ["2015-2016", "2016-2017"]:
             )
 
             ax.set_xticks(x)
-            ax.set_xticklabels(faixas, rotation=35, ha="right")
+            ax.set_xticklabels(faixas_grafico, rotation=35, ha="right")
             ax.set_ylim(0, 105)
             ax.set_xlabel("Dias de antecedência")
 
