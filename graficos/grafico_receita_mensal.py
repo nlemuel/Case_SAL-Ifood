@@ -86,12 +86,41 @@ largura = 0.38
 receita_15_16 = mensal["2015-2016"].to_numpy()
 receita_16_17 = mensal["2016-2017"].to_numpy()
 
-# Seleciona os três meses de maior receita em cada período.
+# Variação percentual do mesmo mês entre os períodos.
+yoy_mensal = np.where(
+    receita_15_16 != 0,
+    (receita_16_17 - receita_15_16) / receita_15_16 * 100,
+    np.nan
+)
+
 top3_15_16 = mensal["2015-2016"].nlargest(3).index
 top3_16_17 = mensal["2016-2017"].nlargest(3).index
 
+# Prepara os valores que serão exibidos na tabela.
+def formatar_numero(valor):
+    if pd.isna(valor):
+        return "N/A"
+    return f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+def formatar_yoy(valor):
+    if pd.isna(valor):
+        return "N/A"
+    return f"{valor:+.1f}%".replace(".", ",")
+
+tabela_df = pd.DataFrame({
+    "Mês": nomes_meses,
+    "Receita 2015–2016": [formatar_numero(v) for v in receita_15_16],
+    "Receita 2016–2017": [formatar_numero(v) for v in receita_16_17],
+    "YoY": [formatar_yoy(v) for v in yoy_mensal]
+})
+
 # %%
-fig, ax = plt.subplots(figsize=(13, 6))
+fig = plt.figure(figsize=(16, 11))
+grade = fig.add_gridspec(2, 1, height_ratios=[3.2, 1.8])
+
+ax = fig.add_subplot(grade[0])
+ax_tabela = fig.add_subplot(grade[1])
+ax_tabela.axis("off")
 
 barras_15_16 = ax.bar(
     x - largura / 2,
@@ -107,7 +136,7 @@ barras_16_17 = ax.bar(
     color="#8f0000"
 )
 
-# Aplica contorno às três maiores barras de cada período.
+# Contorno preto nos três meses de maior receita de cada período.
 for mes, barra in enumerate(barras_15_16, start=1):
     if mes in top3_15_16:
         barra.set_edgecolor("#000000")
@@ -118,21 +147,17 @@ for mes, barra in enumerate(barras_16_17, start=1):
         barra.set_edgecolor("#000000")
         barra.set_linewidth(2.5)
 
-# Adiciona o YoY acima de cada par de barras.
-for i, (valor_anterior, valor_atual) in enumerate(
-    zip(receita_15_16, receita_16_17)
-):
-    if pd.notna(valor_anterior) and valor_anterior != 0:
-        yoy = (valor_atual - valor_anterior) / valor_anterior * 100
-        altura_texto = max(valor_anterior, valor_atual)
-
+# YoY acima de cada par de barras.
+for i, yoy in enumerate(yoy_mensal):
+    if pd.notna(yoy):
+        altura = max(receita_15_16[i], receita_16_17[i])
         ax.annotate(
             f"{yoy:+.0f}%",
-            xy=(x[i], altura_texto),
+            xy=(x[i], altura),
             xytext=(0, 7),
             textcoords="offset points",
             ha="center",
-            color="#080000" if yoy > 0 else "#444444",
+            color="#8f0000" if yoy > 0 else "#444444",
             fontweight="bold"
         )
 
@@ -154,20 +179,47 @@ ax.legend(
             facecolor="white",
             edgecolor="#000000",
             linewidth=2,
-            label="Top 3 meses do período"
+            label="Top 3 meses de cada período"
         )
     ],
     loc="upper left"
 )
-
 ax.grid(axis="y", alpha=0.25)
 ax.set_axisbelow(True)
+
+# Tabela mensal com valores e YoY.
+tabela = ax_tabela.table(
+    cellText=tabela_df.values,
+    colLabels=tabela_df.columns,
+    cellLoc="center",
+    loc="center"
+)
+tabela.auto_set_font_size(False)
+tabela.set_fontsize(9)
+tabela.scale(1, 1.35)
+
+for mes in top3_15_16:
+    tabela[(int(mes), 1)].get_text().set_color("#8f0000")
+    tabela[(int(mes), 1)].get_text().set_weight("bold")
+
+for mes in top3_16_17:
+    tabela[(int(mes), 2)].get_text().set_color("#8f0000")
+    tabela[(int(mes), 2)].get_text().set_weight("bold")
+
+ax_tabela.set_title(
+    "Receita estimada por mês e variação YoY",
+    pad=10
+)
+
 plt.tight_layout()
 
-# %%
-caminho_saida = Path(__file__).resolve().parent / "receita_mensal_comparacao.png"
+# Como o código usa células #%%, caminho explícito evita depender de __file__.
+caminho_saida = Path(
+    r"C:/Workspace/Case_SAL-Ifood/graficos/receita_mensal_comparacao.png"
+)
+caminho_saida.parent.mkdir(parents=True, exist_ok=True)
 fig.savefig(caminho_saida, dpi=150, bbox_inches="tight")
-plt.show()
 
+plt.show()
 print(f"Gráfico salvo em: {caminho_saida}")
 # %%
