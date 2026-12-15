@@ -133,7 +133,7 @@ legenda = ax_grafico.get_legend()
 if legenda:
     legenda.remove()
 
-ax_grafico.set_title("Receita estimada por período fiscal")
+ax_grafico.set_title("Receita estimada")
 ax_grafico.set_xlabel("Período")
 ax_grafico.set_ylabel("Receita estimada — unidade não informada")
 ax_grafico.ticklabel_format(axis="y", style="plain")
